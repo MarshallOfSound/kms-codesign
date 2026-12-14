@@ -4,7 +4,7 @@ Sign macOS software with `codesign` using a private key that never leaves your c
 
 This is a GitHub Action. It makes a signing key held in a key management service appear in the
 macOS keychain as an ordinary signing identity, so the tools you already use (`codesign`,
-`productsign`, Xcode, electron-builder and so on) work unchanged. The key itself stays in the KMS:
+`productsign`, Xcode and so on) work unchanged. The key itself stays in the KMS:
 there is no `.p12` to export, no secret to store in GitHub, and nothing on the runner to steal.
 
 ```yaml
@@ -16,7 +16,7 @@ jobs:
       contents: read
       id-token: write          # lets the job prove its identity to your cloud
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - id: kms
         uses: OWNER/kms-codesign@<commit-sha>
