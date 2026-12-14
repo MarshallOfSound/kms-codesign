@@ -1,0 +1,12 @@
+.DS_Store
+node_modules/
+*.app/
+# Keys and certificates never belong in this repository.
+*.pem
+*.key
+*.p8
+*.p12
+*.cer
+*.der
+*.csr
+.env*

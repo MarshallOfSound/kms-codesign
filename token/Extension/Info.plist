@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleIdentifier</key>
+	<string>dev.kmscodesign.host.token</string>
+	<key>CFBundleName</key>
+	<string>KMSCodesignToken</string>
+	<key>CFBundleDisplayName</key>
+	<string>KMS Codesign Token</string>
+	<key>CFBundleExecutable</key>
+	<string>KMSCodesignToken</string>
+	<key>CFBundlePackageType</key>
+	<string>XPC!</string>
+	<key>CFBundleShortVersionString</key>
+	<string>1.0</string>
+	<key>CFBundleVersion</key>
+	<string>1</string>
+	<key>LSMinimumSystemVersion</key>
+	<string>13.0</string>
+	<key>NSExtension</key>
+	<dict>
+		<!-- Do not add NSExtensionPrincipalClass: with it set, macOS launches the extension but
+		     CryptoTokenKit cannot talk to it. The driver class is named in the attributes below. -->
+		<key>NSExtensionAttributes</key>
+		<dict>
+			<key>com.apple.ctk.class-id</key>
+			<string>dev.kmscodesign.host.token</string>
+			<key>com.apple.ctk.driver-class</key>
+			<string>KMSCodesignToken.TokenDriver</string>
+		</dict>
+		<key>NSExtensionPointIdentifier</key>
+		<string>com.apple.ctk-tokens</string>
+	</dict>
+</dict>
+</plist>

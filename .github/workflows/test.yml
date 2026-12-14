@@ -1,0 +1,61 @@
+name: Test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# This workflow needs no secrets and no cloud access: it signs with a throwaway key made on the runner.
+permissions:
+  contents: read
+
+jobs:
+  self-test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Syntax check
+        run: for file in src/*.js src/providers/*.js; do node --check "$file"; done
+
+      - name: Make a throwaway key and self-signed certificate
+        run: |
+          openssl genrsa -out "$RUNNER_TEMP/key.pem" 2048
+          cat > "$RUNNER_TEMP/cert.cnf" <<'CNF'
+          [req]
+          distinguished_name = dn
+          x509_extensions = ext
+          prompt = no
+          [dn]
+          CN = kms-codesign self-test
+          [ext]
+          basicConstraints = critical,CA:FALSE
+          keyUsage = critical,digitalSignature
+          extendedKeyUsage = critical,codeSigning
+          CNF
+          openssl req -new -x509 -key "$RUNNER_TEMP/key.pem" -sha256 -days 2 \
+            -config "$RUNNER_TEMP/cert.cnf" -out "$RUNNER_TEMP/cert.pem"
+
+      - name: Load the key through the action
+        id: kms
+        uses: ./
+        with:
+          provider: local-key
+          certificate-file: ${{ runner.temp }}/cert.pem
+          local-key-file: ${{ runner.temp }}/key.pem
+
+      - name: Sign and verify a binary with codesign
+        env:
+          IDENTITY: ${{ steps.kms.outputs.identity }}
+        run: |
+          printf 'int main(void){return 0;}\n' > "$RUNNER_TEMP/hello.c"
+          cc "$RUNNER_TEMP/hello.c" -o "$RUNNER_TEMP/hello"
+          codesign --force --sign "$IDENTITY" --options runtime --timestamp=none "$RUNNER_TEMP/hello"
+          codesign --verify --strict -R="certificate leaf = H\"$IDENTITY\"" "$RUNNER_TEMP/hello"
+          codesign -dvv "$RUNNER_TEMP/hello"

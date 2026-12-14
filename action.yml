@@ -1,0 +1,39 @@
+name: KMS Codesign
+description: Make a signing key held in a cloud KMS available to macOS codesign, without the key ever leaving the KMS.
+author: kms-codesign contributors
+branding:
+  icon: lock
+  color: gray-dark
+
+inputs:
+  provider:
+    description: Which KMS holds the private key. Currently "gcp".
+    required: false
+    default: gcp
+  certificate:
+    description: The signing certificate, as PEM or base64-encoded DER. Certificates are public; this is not a secret.
+    required: false
+  certificate-file:
+    description: Path to the signing certificate (PEM or DER). Use this or "certificate".
+    required: false
+  gcp-kms-key-version:
+    description: "Full resource name of the Cloud KMS key version: projects/…/locations/…/keyRings/…/cryptoKeys/…/cryptoKeyVersions/N"
+    required: false
+  gcp-workload-identity-provider:
+    description: "Full resource name of the Workload Identity Federation provider: projects/…/locations/global/workloadIdentityPools/…/providers/…"
+    required: false
+  local-key-file:
+    description: For the "local-key" provider only, which exists to test this action. Path to an unencrypted PEM private key. Never use this for real signing.
+    required: false
+
+outputs:
+  identity:
+    description: SHA-1 fingerprint of the certificate. Pass it to codesign with --sign.
+  common-name:
+    description: The certificate's common name.
+
+runs:
+  using: node24
+  main: src/main.js
+  post: src/post.js
+  post-if: always()
