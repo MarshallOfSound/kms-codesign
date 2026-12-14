@@ -16,7 +16,7 @@ jobs:
       contents: read
       id-token: write          # lets the job prove its identity to your cloud
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - id: kms
         uses: OWNER/kms-codesign@<commit-sha>
@@ -142,8 +142,8 @@ environment. The helper's log, printed at the end of the job, lists the digest o
 - **Intermediate certificates** are fetched from the address named in your certificate, verified
   to have issued it, and placed in a temporary keychain that holds nothing else.
 
-Pin this action to a full commit SHA. An action that brokers signing requests deserves the same
-care as the key itself.
+Pin this action, and every other action in the signing job, to a full commit SHA. An action that
+brokers signing requests deserves the same care as the key itself.
 
 ## Adding a KMS provider
 
