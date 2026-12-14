@@ -16,10 +16,12 @@ function attempt(what, action) {
 const app = actions.getState('app');
 const workDir = actions.getState('work_dir');
 const helperPid = Number(actions.getState('helper_pid'));
+const instanceId = actions.getState('instance_id');
 
 if (app && fs.existsSync(app)) {
   const run = (command, args) => childProcess.execFileSync(command, args, { stdio: 'ignore', timeout: 60_000 });
-  attempt('remove the token', () => run(path.join(app, 'Contents', 'MacOS', 'kms-codesign-host'), ['remove']));
+  // Remove only the token this run installed, so that another job on the same machine keeps its own.
+  if (instanceId) attempt('remove the token', () => run(path.join(app, 'Contents', 'MacOS', 'kms-codesign-host'), ['remove', instanceId]));
   attempt('unregister the extension', () => run('/usr/bin/pluginkit', ['-r', path.join(app, 'Contents', 'PlugIns', 'KMSCodesignToken.appex')]));
   attempt('unregister the app', () => run(LSREGISTER, ['-u', app]));
 }

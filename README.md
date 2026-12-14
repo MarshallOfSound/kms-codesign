@@ -50,6 +50,7 @@ Only digests go to the KMS, never your code.
 | `certificate-file` | Path to the certificate (PEM or DER). Use this or `certificate`. |
 | `gcp-kms-key-version` | `projects/…/locations/…/keyRings/…/cryptoKeys/…/cryptoKeyVersions/N` |
 | `gcp-workload-identity-provider` | `projects/…/locations/global/workloadIdentityPools/…/providers/…` |
+| `gcp-access-token` | An access token you already hold, instead of `gcp-workload-identity-provider`. |
 
 A certificate is public information and does not need to be a secret. Resource names are
 identifiers rather than secrets too, but there is no reason to publish them: repository or

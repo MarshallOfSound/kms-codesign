@@ -55,9 +55,14 @@ async function loadIntermediates(leaf) {
     if (current.checkIssued(current)) break;   // reached a self-signed root; macOS has its own copy
     const url = ((current.infoAccess || '').match(/CA Issuers - URI:(\S+)/) || [])[1];
     if (!url) break;
-    const response = await fetch(url);
+    if (!/^https?:\/\//i.test(url)) throw new Error(`Refusing to fetch an issuer certificate from ${url}.`);
+    // Plain HTTP is normal for these addresses. What comes back is untrusted until the signature
+    // check below; the timeout and size limit only stop a bad server from stalling the job.
+    const response = await fetch(url, { signal: AbortSignal.timeout(15_000), redirect: 'error' });
     if (!response.ok) throw new Error(`Could not fetch the issuer certificate from ${url} (HTTP ${response.status}).`);
-    const issuer = new crypto.X509Certificate(Buffer.from(await response.arrayBuffer()));
+    const body = Buffer.from(await response.arrayBuffer());
+    if (body.length > 64 * 1024) throw new Error(`The response from ${url} is too large to be a certificate.`);
+    const issuer = new crypto.X509Certificate(body);
     if (!current.checkIssued(issuer) || !current.verify(issuer.publicKey)) {
       throw new Error(`The certificate at ${url} did not issue "${current.subject.replace(/\n/g, ', ')}".`);
     }
@@ -121,7 +126,7 @@ async function main() {
   if (process.platform !== 'darwin') throw new Error('kms-codesign only runs on macOS runners.');
 
   const providerName = actions.input('provider') || 'gcp';
-  const provider = providers[providerName];
+  const provider = Object.hasOwn(providers, providerName) ? providers[providerName] : null;
   if (!provider) throw new Error(`Unknown provider "${providerName}". Available: ${Object.keys(providers).join(', ')}.`);
 
   const certificate = loadCertificate();
@@ -129,6 +134,7 @@ async function main() {
   const identity = certificate.fingerprint.replace(/:/g, '');
   const commonName = (certificate.subject.match(/^CN=(.*)$/m) || [])[1] || '';
   const providerConfig = provider.configure({ input: actions.input, env: process.env });
+  actions.mask(actions.input('gcp-access-token'));
 
   const workDir = fs.mkdtempSync(path.join(process.env.RUNNER_TEMP || os.tmpdir(), 'kms-codesign-'));
   actions.saveState('work_dir', workDir);
@@ -155,6 +161,7 @@ async function main() {
   run(LSREGISTER, ['-f', app]);
   run('/usr/bin/pluginkit', ['-a', extension]);
   installIntermediates(workDir, intermediates);
+  actions.saveState('instance_id', identity.toLowerCase());
   run(host, ['install', String(port), identity.toLowerCase(), certificateFile], {
     env: { KMS_CODESIGN_NONCE: nonce },
   });

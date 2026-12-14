@@ -5,7 +5,7 @@ import Foundation
 //
 //   kms-codesign-host install <port> <instance-id> <certificate.der>
 //                                                       (nonce in KMS_CODESIGN_NONCE)
-//   kms-codesign-host remove [<instance-id>]
+//   kms-codesign-host remove <instance-id>
 //
 // `install` publishes the certificate and a key reference to the keychain as a token identity.
 // No key material is involved: the token's "key" is only a handle the extension forwards to the helper.
@@ -60,13 +60,10 @@ case "install":
     print("installed \(classID):\(token.instanceID)")
 
 case "remove":
-    let driver = driverConfiguration()
-    let ids = arguments.count > 1 ? [arguments[1]] : Array(driver.tokenConfigurations.keys)
-    for id in ids {
-        driver.removeTokenConfiguration(for: id)
-        print("removed \(classID):\(id)")
-    }
+    guard arguments.count == 2 else { fail("usage: remove <instance-id>") }
+    driverConfiguration().removeTokenConfiguration(for: arguments[1])
+    print("removed \(classID):\(arguments[1])")
 
 default:
-    fail("usage: install <port> <instance-id> <certificate.der> | remove [<instance-id>]")
+    fail("usage: install <port> <instance-id> <certificate.der> | remove <instance-id>")
 }

@@ -7,6 +7,7 @@ const crypto = require('node:crypto');
 
 const KEY_VERSION = /^projects\/[^/]+\/locations\/[^/]+\/keyRings\/[^/]+\/cryptoKeys\/[^/]+\/cryptoKeyVersions\/\d+$/;
 const WIF_PROVIDER = /^projects\/[^/]+\/locations\/global\/workloadIdentityPools\/[^/]+\/providers\/[^/]+$/;
+const REQUEST_TIMEOUT_MS = 30_000;
 const SUPPORTED_ALGORITHMS = new Set([
   'RSA_SIGN_PKCS1_2048_SHA256',
   'RSA_SIGN_PKCS1_3072_SHA256',
@@ -19,12 +20,15 @@ function configure({ input, env }) {
     throw new Error('gcp-kms-key-version must be a full key version resource name (projects/…/cryptoKeyVersions/N).');
   }
 
-  // Local development only: use an access token you already hold instead of GitHub OIDC.
-  if (env.KMS_CODESIGN_GCP_ACCESS_TOKEN) {
-    return { keyVersion, accessToken: env.KMS_CODESIGN_GCP_ACCESS_TOKEN };
-  }
-
+  // Either an access token the caller already holds (an explicit input, never picked up from the
+  // environment), or a workload identity provider to exchange this job's OIDC token with.
+  const accessToken = input('gcp-access-token');
   const workloadIdentityProvider = input('gcp-workload-identity-provider');
+  if (accessToken && workloadIdentityProvider) {
+    throw new Error('Provide gcp-access-token or gcp-workload-identity-provider, not both.');
+  }
+  if (accessToken) return { keyVersion, accessToken };
+
   if (!WIF_PROVIDER.test(workloadIdentityProvider)) {
     throw new Error('gcp-workload-identity-provider must be a full provider resource name (projects/…/providers/…).');
   }
@@ -51,11 +55,12 @@ async function create(config) {
     const idUrl = new URL(config.oidc.requestUrl);
     idUrl.searchParams.set('audience', audience);
     const id = await json(
-      await fetch(idUrl, { headers: { Authorization: `Bearer ${config.oidc.requestToken}` } }),
+      await fetch(idUrl, { headers: { Authorization: `Bearer ${config.oidc.requestToken}` }, signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) }),
       'Requesting the GitHub OIDC token');
 
     const exchanged = await json(await fetch('https://sts.googleapis.com/v1/token', {
       method: 'POST',
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         audience,
@@ -76,7 +81,7 @@ async function create(config) {
 
   return {
     async publicKey() {
-      const key = await json(await fetch(`${api}/publicKey`, { headers: await authorized() }), 'Reading the KMS public key');
+      const key = await json(await fetch(`${api}/publicKey`, { headers: await authorized(), signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) }), 'Reading the KMS public key');
       if (!SUPPORTED_ALGORITHMS.has(key.algorithm)) {
         throw new Error(`KMS key algorithm ${key.algorithm} is not supported. Use an RSA_SIGN_PKCS1_*_SHA256 key.`);
       }
@@ -86,6 +91,7 @@ async function create(config) {
     async sign(digest) {
       const result = await json(await fetch(`${api}:asymmetricSign`, {
         method: 'POST',
+        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
         headers: await authorized(),
         body: JSON.stringify({ digest: { sha256: digest.toString('base64') } }),
       }), 'Signing with Cloud KMS');

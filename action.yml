@@ -22,6 +22,9 @@ inputs:
   gcp-workload-identity-provider:
     description: "Full resource name of the Workload Identity Federation provider: projects/…/locations/global/workloadIdentityPools/…/providers/…"
     required: false
+  gcp-access-token:
+    description: A Google Cloud access token you already hold, used instead of gcp-workload-identity-provider. Prefer the provider, which needs no token to be passed around.
+    required: false
   local-key-file:
     description: For the "local-key" provider only, which exists to test this action. Path to an unencrypted PEM private key. Never use this for real signing.
     required: false
